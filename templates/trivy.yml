@@ -39,7 +39,7 @@ trivy:fs:
     - mkdir -p "$TRIVY_CACHE_DIR"
     - IGNORE_FLAG=""
     - if [ -f "$TRIVY_IGNORE_FILE" ]; then IGNORE_FLAG="--ignorefile $TRIVY_IGNORE_FILE"; echo "Using ignorefile $TRIVY_IGNORE_FILE"; fi
-    - echo "Scanning filesystem target $TRIVY_FS_TARGET for severities: $TRIVY_SEVERITY..."
+    - 'echo "Scanning filesystem target $TRIVY_FS_TARGET for severities: $TRIVY_SEVERITY..."'
     - |
       if [ "$TRIVY_FAIL_EARLY" = "true" ]; then
         trivy fs --cache-dir "$TRIVY_CACHE_DIR" $IGNORE_FLAG --severity "$TRIVY_SEVERITY" --format json --output "$TRIVY_FS_REPORT_PATH" $TRIVY_EXTRA_ARGS "$TRIVY_FS_TARGET"
@@ -59,11 +59,11 @@ trivy:image:
   stage: scan
   script:
     - echo "=== Starting Trivy Container Image Scan ==="
-    - if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE variable is not set. Cannot run image scan."; exit 1; fi
+    - 'if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE variable is not set. Cannot run image scan."; exit 1; fi'
     - mkdir -p "$TRIVY_CACHE_DIR"
     - IGNORE_FLAG=""
     - if [ -f "$TRIVY_IGNORE_FILE" ]; then IGNORE_FLAG="--ignorefile $TRIVY_IGNORE_FILE"; echo "Using ignorefile $TRIVY_IGNORE_FILE"; fi
-    - echo "Scanning image $APP_IMAGE for severities: $TRIVY_SEVERITY..."
+    - 'echo "Scanning image $APP_IMAGE for severities: $TRIVY_SEVERITY..."'
     - |
       if [ "$TRIVY_FAIL_EARLY" = "true" ]; then
         trivy image --cache-dir "$TRIVY_CACHE_DIR" $IGNORE_FLAG --severity "$TRIVY_SEVERITY" --format json --output "$TRIVY_IMAGE_REPORT_PATH" $TRIVY_EXTRA_ARGS "$APP_IMAGE"

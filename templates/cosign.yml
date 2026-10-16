@@ -28,8 +28,8 @@ cosign:sign:
   stage: sign
   script:
     - echo "=== Starting Cosign Image Signing ==="
-    - if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi
-    - if [ ! -f "$COSIGN_KEY" ]; then echo "ERROR: Cosign private key not found at $COSIGN_KEY."; exit 1; fi
+    - 'if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi'
+    - 'if [ ! -f "$COSIGN_KEY" ]; then echo "ERROR: Cosign private key not found at $COSIGN_KEY."; exit 1; fi'
     - echo "Signing image $APP_IMAGE with key $COSIGN_KEY..."
     - cosign sign --key "$COSIGN_KEY" $COSIGN_EXTRA_FLAGS --yes "$APP_IMAGE"
     - echo "=== Successfully signed image $APP_IMAGE ==="
@@ -39,8 +39,8 @@ cosign:verify:
   stage: verify
   script:
     - echo "=== Starting Cosign Signature Verification ==="
-    - if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi
-    - if [ ! -f "$COSIGN_PUB" ]; then echo "ERROR: Cosign public key not found at $COSIGN_PUB."; exit 1; fi
+    - 'if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi'
+    - 'if [ ! -f "$COSIGN_PUB" ]; then echo "ERROR: Cosign public key not found at $COSIGN_PUB."; exit 1; fi'
     - echo "Verifying signature for $APP_IMAGE against public key $COSIGN_PUB..."
     - cosign verify --key "$COSIGN_PUB" $COSIGN_EXTRA_FLAGS "$APP_IMAGE"
     - echo "=== Image signature verified successfully! ==="

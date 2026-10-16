@@ -30,7 +30,7 @@ syft:sbom:
     - export PATH="/:$PATH"
     - TARGET="$SBOM_TARGET"
     - if [ -n "$APP_IMAGE" ] && [ "$SBOM_TARGET" = "." ]; then TARGET="$APP_IMAGE"; fi
-    - echo "Generating $SBOM_FORMAT SBOM for target: $TARGET"
+    - 'echo "Generating $SBOM_FORMAT SBOM for target: $TARGET"'
     - syft "$TARGET" -o "$SBOM_FORMAT=$SBOM_REPORT_PATH"
     - echo "=== SBOM generated successfully at $SBOM_REPORT_PATH ==="
     - |

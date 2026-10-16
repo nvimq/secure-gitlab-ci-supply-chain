@@ -33,7 +33,7 @@ policy:gate:
   script:
     - echo "=== Starting Supply Chain Security Policy Gate ==="
     - EXCEPTION_ARG=""
-    - if [ -f "$POLICY_EXCEPTIONS_PATH" ]; then EXCEPTION_ARG="--exceptions $POLICY_EXCEPTIONS_PATH"; echo "Using exceptions file: $POLICY_EXCEPTIONS_PATH"; fi
+    - 'if [ -f "$POLICY_EXCEPTIONS_PATH" ]; then EXCEPTION_ARG="--exceptions $POLICY_EXCEPTIONS_PATH"; echo "Using exceptions file: $POLICY_EXCEPTIONS_PATH"; fi'
     - SECRET_FLAG="--fail-on-secrets"
     - if [ "$POLICY_FAIL_ON_SECRETS" != "true" ]; then SECRET_FLAG="--no-fail-on-secrets"; fi
     - >
