@@ -1,0 +1,11 @@
+---
+# .yamllint - YAML lint configuration for GitLab CI templates and GitHub workflows
+extends: default
+
+rules:
+  line-length:
+    max: 200
+    level: warning
+  document-start: disable
+  truthy:
+    check-keys: false
