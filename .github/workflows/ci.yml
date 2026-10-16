@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   test:
-    name: Lint, Unit Tests, and Pipeline Validation
+    name: Lint and Test Suite
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -29,28 +29,42 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install Python dependencies
+      - name: Install Python tools
         run: |
           python3 -m pip install --upgrade pip
-          pip install pyyaml
+          pip install ruff yamllint pyyaml
 
       - name: Install gitlab-ci-local
         run: |
           npm install -g gitlab-ci-local
 
-      - name: Install Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        continue-on-error: true
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v3.5.0
 
-      - name: Install Gitleaks binary for Makefile checks
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.2.2
+        with:
+          version: v0.74.0
+
+      - name: Install Syft, Hadolint, Actionlint, and Gitleaks
         run: |
-          GITLEAKS_VERSION="8.18.4"
-          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
-          gitleaks version
+          # Syft
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          # Hadolint
+          HADOLINT_VER="v2.12.0"
+          curl -sSL "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VER}/hadolint-Linux-x86_64" -o /usr/local/bin/hadolint
+          chmod +x /usr/local/bin/hadolint
+          # Actionlint
+          ACTIONLINT_VER="1.7.1"
+          curl -sSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VER}/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz" | tar -xz -C /usr/local/bin actionlint
+          # Gitleaks
+          GITLEAKS_VER="8.18.4"
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
 
-      - name: Run Test Suite (mirroring make test)
+      - name: Run Makefile Lint
+        run: |
+          make lint
+
+      - name: Run Makefile Test
         run: |
           make test
-
-      # Note: Full 'make demo' requires local Docker daemon, OCI registry, and Cosign.
-      # It is executed and verified locally.

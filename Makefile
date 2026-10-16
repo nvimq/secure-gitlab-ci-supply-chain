@@ -2,6 +2,8 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
+.DEFAULT_GOAL := help
+
 REGISTRY_NAME := sgc-local-registry
 REGISTRY_PORT := 5577
 REGISTRY_HOST := localhost:$(REGISTRY_PORT)
@@ -9,17 +11,29 @@ CLEAN_IMAGE := $(REGISTRY_HOST)/sgc-clean-app:latest
 VULN_IMAGE := $(REGISTRY_HOST)/sgc-vulnerable-app:latest
 TAMPERED_IMAGE := $(REGISTRY_HOST)/sgc-tampered:latest
 
-.PHONY: all help test demo clean registry-start registry-stop keygen-runtime lint
+.PHONY: all help prereqs test demo lint clean clean-cache registry-start registry-stop keygen-runtime
 
 all: help
 
 help: ## Show this help message
-	@echo "=============================================================================="
-	@echo "Secure GitLab CI Supply Chain - Reference Implementation"
-	@echo "=============================================================================="
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "%s - %s\n", $$1, $$2}'
 
-test: lint ## Run unit tests, template linting, and gitlab-ci-local preview checks
+prereqs: ## Verify required tools and runtime dependencies
+	@scripts/check-prereqs.sh
+
+lint: ## Run linters on Python, Dockerfiles, YAML, workflows, and shell scripts
+	@echo ">>> [1/5] Linting Python source files with ruff..."
+	ruff check .
+	@echo ">>> [2/5] Linting Dockerfile (clean-app; vulnerable-app excluded due to intentional CVE baseline)..."
+	hadolint apps/clean-app/Dockerfile
+	@echo ">>> [3/5] Linting shell scripts with shellcheck..."
+	shellcheck scripts/*.sh
+	@echo ">>> [4/5] Linting YAML files with yamllint..."
+	yamllint -c .yamllint .
+	@echo ">>> [5/5] Linting GitHub Actions workflows with actionlint..."
+	actionlint .github/workflows/*.yml
+
+test: prereqs lint ## Run unit tests, template validation, and gitleaks scans
 	@echo ">>> [1/3] Running Python unit tests for policy gate..."
 	python3 -m unittest discover -s tests -v
 	@echo ">>> [2/3] Validating GitLab CI pipeline configurations..."
@@ -27,13 +41,10 @@ test: lint ## Run unit tests, template linting, and gitlab-ci-local preview chec
 	gitlab-ci-local --file .gitlab-ci.clean.yml --list
 	gitlab-ci-local --file .gitlab-ci.vulnerable.yml --list
 	@echo ">>> [3/3] Scanning repository for leaked secrets with Gitleaks..."
-	gitleaks detect --source . --no-banner --verbose
-	gitleaks detect --source . --no-git --no-banner --verbose
+	gitleaks detect --source . --no-banner
+	gitleaks detect --source . --no-git --no-banner
 	@echo "=============================================================================="
 	@echo ">>> ALL TESTS AND VALIDATIONS PASSED <<<"
-lint: ## Validate YAML syntax of all templates and pipeline definitions
-	@echo ">>> Checking YAML syntax across templates and consumer configs..."
-	@python3 -c "import collections.abc, collections; collections.Hashable = collections.abc.Hashable; import yaml, glob; [yaml.safe_load(open(f)) for f in glob.glob('templates/*.yml') + glob.glob('.gitlab-ci*.yml')]; print('YAML syntax valid for all configuration files.')"
 
 registry-start: ## Start isolated local OCI registry on port 5577
 	@if docker ps --filter "name=$(REGISTRY_NAME)" --format '{{.Names}}' | grep -q "$(REGISTRY_NAME)"; then \
@@ -57,7 +68,7 @@ keygen-runtime: ## Generate ephemeral Cosign keypair for local signing (gitignor
 		chmod 600 cosign.key; \
 	fi
 
-demo: clean registry-start keygen-runtime ## Run full supply chain demonstration (clean app pass vs vulnerable app fail)
+demo: prereqs clean registry-start keygen-runtime ## Run full supply chain demonstration (clean app pass vs vulnerable app fail)
 	@if [ -d "$$HOME/Library/Caches/trivy/db" ] && [ ! -d ".trivycache/db" ]; then \
 		mkdir -p .trivycache; \
 		cp -R "$$HOME/Library/Caches/trivy/db" .trivycache/db; \
@@ -121,6 +132,11 @@ clean: registry-stop ## Remove test containers, runtime keys, and build artifact
 	@rm -f cosign.key cosign.pub
 	@rm -f gitleaks-report.json trivy-*-report.json sbom.cdx.json policy-gate-summary.json
 	@rm -f apps/vulnerable-app/.env.planted apps/vulnerable-app/.env*
-	@rm -rf .trivycache .gitlab-ci-local
+	@rm -rf .gitlab-ci-local
 	@docker rmi $(CLEAN_IMAGE) $(VULN_IMAGE) $(TAMPERED_IMAGE) >/dev/null 2>&1 || true
 	@echo "Clean completed. Zero lingering resources."
+
+clean-cache: ## Remove cached Trivy vulnerability database (.trivycache)
+	@echo "Removing cached Trivy vulnerability database..."
+	@rm -rf .trivycache
+	@echo "Trivy cache removed."
