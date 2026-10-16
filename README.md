@@ -1,6 +1,6 @@
 # Secure GitLab CI Supply Chain - Reference Implementation
 
-> Reference implementation, not client code. Built with an AI assistant, reviewed by the author.
+> Reference implementation, not client code.
 
 A reusable GitLab CI/CD supply chain security pipeline demonstrating secret detection, multi-layer vulnerability scanning, CycloneDX Software Bill of Materials (SBOM) generation, Sigstore Cosign cryptographic container signing and verification, and a centralized policy gate with time-bounded exception allowlisting.
 
@@ -230,4 +230,4 @@ secure-gitlab-ci-supply-chain/
 
 MIT License. See [LICENSE](LICENSE) for details.
 
-Reference implementation, not client code. Built with an AI assistant, reviewed by the author.
+Reference implementation, not client code.
