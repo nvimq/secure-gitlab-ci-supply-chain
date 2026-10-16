@@ -55,7 +55,7 @@ A common misconception in supply chain security is that a digitally signed conta
 ### C. Keyless Sigstore via OIDC (Production Gold Standard)
 - **Mechanism**: GitLab CI issues a short-lived OIDC JSON Web Token (`id_tokens` with audience `sigstore`). Cosign exchanges this JWT with Sigstore Fulcio for an ephemeral X.509 certificate and records the signing event in the Rekor transparency log.
 - **Pros**: **No private keys to manage, store, rotate, or leak.** The signature identity is cryptographically tied to the exact GitLab project, ref, and pipeline ID.
-- **Limitations for Offline Testing**: Requires connection to public Sigstore infrastructure (or self-hosted Fulcio/Rekor instances) and GitLab.com / Enterprise OIDC issuer.
+- **Limitations for Offline Testing**: Requires connection to public Sigstore infrastructure (or self-hosted Fulcio/Rekor instances) and a GitLab OIDC issuer.
 
 ---
 
