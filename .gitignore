@@ -1,0 +1,42 @@
+# Secrets, keys, and tokens (NEVER commit)
+*.key
+*.pub
+cosign.key
+cosign.pub
+*.pem
+*.crt
+.env
+.env.*
+*.env
+*.planted
+*.secret
+
+# Cloud & Infrastructure credentials
+*.tfstate
+*.tfstate.*
+kubeconfig*
+
+# Build and pipeline artifacts
+reports/
+artifacts/
+*.cdx.json
+trivy-*.json
+gitleaks-report.json
+policy-gate-summary.json
+.trivycache/
+.gitlab-ci-local/
+
+# Python & testing caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+ENV/
+
+# OS specific files
+.DS_Store
+Thumbs.db

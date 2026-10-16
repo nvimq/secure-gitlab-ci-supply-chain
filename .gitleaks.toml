@@ -1,0 +1,11 @@
+# Gitleaks configuration for secure-gitlab-ci-supply-chain
+# Enforces zero secrets across the repository.
+# The allowlist explicitly scopes only to synthetic test fixture files used for unit tests.
+
+title = "secure-gitlab-ci-supply-chain gitleaks config"
+
+[allowlist]
+description = "Allowlist test fixture directories containing synthetic scanner test data"
+paths = [
+  '''tests/fixtures/.*'''
+]
