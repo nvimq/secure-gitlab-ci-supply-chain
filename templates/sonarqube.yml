@@ -1,0 +1,50 @@
+# templates/sonarqube.yml
+# Reusable GitLab CI template for optional static analysis and code quality with SonarQube.
+# OFF by default. Does not require any SonarQube server to run local pipelines or demos.
+#
+# Can be included via:
+#   include:
+#     - local: 'templates/sonarqube.yml'
+#   OR
+#   include:
+#     - project: 'my-org/secure-gitlab-ci-supply-chain'
+#       ref: 'v1.0.0'
+#       file: 'templates/sonarqube.yml'
+#
+# To enable in your downstream pipeline:
+#   variables:
+#     ENABLE_SONARQUBE: "true"
+#     SONAR_HOST_URL: "https://sonarqube.internal.company.com" # From GitLab CI Variables
+#     SONAR_TOKEN: "$CI_SONAR_TOKEN"                           # From masked GitLab CI Variables
+
+variables:
+  ENABLE_SONARQUBE: "false"
+  SONARQUBE_IMAGE: "sonarsource/sonar-scanner-cli:latest"
+  SONAR_HOST_URL: ""
+  SONAR_TOKEN: ""
+  SONAR_PROJECT_KEY: "$CI_PROJECT_NAME"
+
+sonarqube:scan:
+  stage: scan
+  image:
+    name: $SONARQUBE_IMAGE
+    entrypoint: [""]
+  rules:
+    - if: '$ENABLE_SONARQUBE == "true"'
+      when: on_success
+    - when: never
+  script:
+    - echo "=== Starting SonarQube SAST Scan ==="
+    - |
+      if [ -z "$SONAR_HOST_URL" ] || [ -z "$SONAR_TOKEN" ]; then
+        echo "ERROR: ENABLE_SONARQUBE is true, but SONAR_HOST_URL or SONAR_TOKEN is unset."
+        echo "Please configure them as masked variables in GitLab Settings -> CI/CD -> Variables."
+        exit 1
+      fi
+    - >
+      sonar-scanner
+      -Dsonar.host.url="$SONAR_HOST_URL"
+      -Dsonar.token="$SONAR_TOKEN"
+      -Dsonar.projectKey="$SONAR_PROJECT_KEY"
+      -Dsonar.sources="."
+    - echo "=== SonarQube scan completed successfully ==="

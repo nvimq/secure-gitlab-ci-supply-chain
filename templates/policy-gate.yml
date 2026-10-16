@@ -1,0 +1,53 @@
+# templates/policy-gate.yml
+# Centralized security policy gate enforcing vulnerability thresholds and zero-secret policies.
+# Evaluates scan reports from Trivy and Gitleaks, applying time-bounded policy exceptions.
+#
+# Can be included via:
+#   include:
+#     - local: 'templates/policy-gate.yml'
+#   OR
+#   include:
+#     - project: 'my-org/secure-gitlab-ci-supply-chain'
+#       ref: 'v1.0.0'
+#       file: 'templates/policy-gate.yml'
+
+variables:
+  POLICY_GATE_IMAGE: "python:3.11-alpine"
+  POLICY_FAIL_SEVERITY: "CRITICAL"
+  POLICY_EXCEPTIONS_PATH: "policy-exceptions.json"
+  POLICY_FAIL_ON_SECRETS: "true"
+  POLICY_SUMMARY_PATH: "policy-gate-summary.json"
+  TRIVY_FS_REPORT_PATH: "trivy-fs-report.json"
+  TRIVY_IMAGE_REPORT_PATH: "trivy-image-report.json"
+  GITLEAKS_REPORT_PATH: "gitleaks-report.json"
+
+policy:gate:
+  stage: gate
+  image:
+    name: $POLICY_GATE_IMAGE
+    entrypoint: [""]
+  dependencies:
+    - gitleaks:scan
+    - trivy:fs
+    - trivy:image
+  script:
+    - echo "=== Starting Supply Chain Security Policy Gate ==="
+    - EXCEPTION_ARG=""
+    - if [ -f "$POLICY_EXCEPTIONS_PATH" ]; then EXCEPTION_ARG="--exceptions $POLICY_EXCEPTIONS_PATH"; echo "Using exceptions file: $POLICY_EXCEPTIONS_PATH"; fi
+    - SECRET_FLAG="--fail-on-secrets"
+    - if [ "$POLICY_FAIL_ON_SECRETS" != "true" ]; then SECRET_FLAG="--no-fail-on-secrets"; fi
+    - >
+      python3 scripts/policy_gate.py
+      --fail-severity "$POLICY_FAIL_SEVERITY"
+      $SECRET_FLAG
+      $EXCEPTION_ARG
+      --trivy-fs "$TRIVY_FS_REPORT_PATH"
+      --trivy-image "$TRIVY_IMAGE_REPORT_PATH"
+      --gitleaks "$GITLEAKS_REPORT_PATH"
+      --output-summary "$POLICY_SUMMARY_PATH"
+  artifacts:
+    name: "policy-gate-summary-$CI_JOB_ID"
+    when: always
+    expire_in: 1 month
+    paths:
+      - "$POLICY_SUMMARY_PATH"

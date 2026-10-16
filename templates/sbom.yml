@@ -1,0 +1,46 @@
+# templates/sbom.yml
+# Reusable GitLab CI template for Software Bill of Materials (SBOM) generation using Syft.
+# Emits industry-standard CycloneDX JSON artifacts independently of vulnerability scanners.
+#
+# Can be included via:
+#   include:
+#     - local: 'templates/sbom.yml'
+#   OR
+#   include:
+#     - project: 'my-org/secure-gitlab-ci-supply-chain'
+#       ref: 'v1.0.0'
+#       file: 'templates/sbom.yml'
+
+variables:
+  SYFT_IMAGE: "anchore/syft:debug"
+  SBOM_TARGET: "."
+  SBOM_REPORT_PATH: "sbom.cdx.json"
+  SBOM_FORMAT: "cyclonedx-json"
+
+.syft_base:
+  image:
+    name: $SYFT_IMAGE
+    entrypoint: [""]
+
+syft:sbom:
+  extends: .syft_base
+  stage: sbom
+  script:
+    - echo "=== Starting SBOM Generation with Syft ==="
+    - export PATH="/:$PATH"
+    - TARGET="$SBOM_TARGET"
+    - if [ -n "$APP_IMAGE" ] && [ "$SBOM_TARGET" = "." ]; then TARGET="$APP_IMAGE"; fi
+    - echo "Generating $SBOM_FORMAT SBOM for target: $TARGET"
+    - syft "$TARGET" -o "$SBOM_FORMAT=$SBOM_REPORT_PATH"
+    - echo "=== SBOM generated successfully at $SBOM_REPORT_PATH ==="
+    - |
+      if [ -f "$SBOM_REPORT_PATH" ]; then
+        echo "SBOM format: " $(head -n 5 "$SBOM_REPORT_PATH" | grep -o '"bomFormat": "[^"]*"' || echo "CycloneDX")
+        echo "Components found: " $(grep -c '"name":' "$SBOM_REPORT_PATH" || echo 0)
+      fi
+  artifacts:
+    name: "sbom-cyclonedx-$CI_JOB_ID"
+    when: always
+    expire_in: 1 month
+    paths:
+      - "$SBOM_REPORT_PATH"

@@ -1,0 +1,78 @@
+# templates/cosign.yml
+# Reusable GitLab CI template for container image cryptographic signing and verification
+# using Sigstore Cosign.
+#
+# Can be included via:
+#   include:
+#     - local: 'templates/cosign.yml'
+#   OR
+#   include:
+#     - project: 'my-org/secure-gitlab-ci-supply-chain'
+#       ref: 'v1.0.0'
+#       file: 'templates/cosign.yml'
+
+variables:
+  COSIGN_IMAGE: "bitnami/cosign:latest"
+  COSIGN_KEY: "cosign.key"
+  COSIGN_PUB: "cosign.pub"
+  COSIGN_PASSWORD: ""
+  COSIGN_EXTRA_FLAGS: "--allow-http-registry --allow-insecure-registry"
+
+.cosign_base:
+  image:
+    name: $COSIGN_IMAGE
+    entrypoint: [""]
+
+cosign:sign:
+  extends: .cosign_base
+  stage: sign
+  script:
+    - echo "=== Starting Cosign Image Signing ==="
+    - if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi
+    - if [ ! -f "$COSIGN_KEY" ]; then echo "ERROR: Cosign private key not found at $COSIGN_KEY."; exit 1; fi
+    - echo "Signing image $APP_IMAGE with key $COSIGN_KEY..."
+    - cosign sign --key "$COSIGN_KEY" $COSIGN_EXTRA_FLAGS --yes "$APP_IMAGE"
+    - echo "=== Successfully signed image $APP_IMAGE ==="
+
+cosign:verify:
+  extends: .cosign_base
+  stage: verify
+  script:
+    - echo "=== Starting Cosign Signature Verification ==="
+    - if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi
+    - if [ ! -f "$COSIGN_PUB" ]; then echo "ERROR: Cosign public key not found at $COSIGN_PUB."; exit 1; fi
+    - echo "Verifying signature for $APP_IMAGE against public key $COSIGN_PUB..."
+    - cosign verify --key "$COSIGN_PUB" $COSIGN_EXTRA_FLAGS "$APP_IMAGE"
+    - echo "=== Image signature verified successfully! ==="
+
+# ==============================================================================
+# KEYLESS SIGSTORE SIGNING (OIDC id_token variant)
+# Documented for reference; requires GitLab SaaS (GitLab.com) or an internal
+# Sigstore Fulcio + Rekor deployment.
+# Not verified in local offline environments.
+# ==============================================================================
+# cosign:keyless-sign:
+#   extends: .cosign_base
+#   stage: sign
+#   id_tokens:
+#     SIGSTORE_ID_TOKEN:
+#       aud: sigstore
+#   rules:
+#     - if: '$ENABLE_KEYLESS_SIGNING == "true"'
+#   script:
+#     - echo "=== Starting Keyless Cosign Signing via Sigstore OIDC ==="
+#     - cosign sign --yes "$APP_IMAGE"
+#     - echo "Signed $APP_IMAGE via Fulcio certificate and Rekor transparency log"
+#
+# cosign:keyless-verify:
+#   extends: .cosign_base
+#   stage: verify
+#   rules:
+#     - if: '$ENABLE_KEYLESS_SIGNING == "true"'
+#   script:
+#     - echo "=== Verifying Keyless Signature ==="
+#     - >
+#       cosign verify
+#       --certificate-identity "https://gitlab.com/$CI_PROJECT_PATH//.gitlab-ci.yml@refs/heads/$CI_COMMIT_REF_NAME"
+#       --certificate-oidc-issuer "https://gitlab.com"
+#       "$APP_IMAGE"

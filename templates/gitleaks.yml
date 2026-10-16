@@ -1,0 +1,48 @@
+# templates/gitleaks.yml
+# Reusable GitLab CI template for secret detection using Gitleaks.
+# Can be included via:
+#   include:
+#     - local: 'templates/gitleaks.yml'
+#   OR
+#   include:
+#     - project: 'my-org/secure-gitlab-ci-supply-chain'
+#       ref: 'v1.0.0'
+#       file: 'templates/gitleaks.yml'
+
+variables:
+  GITLEAKS_IMAGE: "zricethezav/gitleaks:latest"
+  GITLEAKS_SOURCE: "."
+  GITLEAKS_REPORT_PATH: "gitleaks-report.json"
+  GITLEAKS_CONFIG_PATH: ".gitleaks.toml"
+  GITLEAKS_FAIL_EARLY: "false"
+
+.gitleaks_base:
+  image:
+    name: $GITLEAKS_IMAGE
+    entrypoint: [""]
+  variables:
+    GIT_STRATEGY: clone
+    GIT_DEPTH: 0
+
+gitleaks:scan:
+  extends: .gitleaks_base
+  stage: scan
+  script:
+    - echo "=== Starting Gitleaks Secret Detection ==="
+    - CONFIG_ARG=""
+    - if [ -f "$GITLEAKS_CONFIG_PATH" ]; then CONFIG_ARG="--config=$GITLEAKS_CONFIG_PATH"; echo "Using custom Gitleaks config at $GITLEAKS_CONFIG_PATH"; fi
+    - echo "Scanning source at $GITLEAKS_SOURCE..."
+    - |
+      if [ "$GITLEAKS_FAIL_EARLY" = "true" ]; then
+        gitleaks detect --source="$GITLEAKS_SOURCE" $CONFIG_ARG --report-format=json --report-path="$GITLEAKS_REPORT_PATH" --verbose
+      else
+        gitleaks detect --source="$GITLEAKS_SOURCE" $CONFIG_ARG --report-format=json --report-path="$GITLEAKS_REPORT_PATH" --verbose || true
+      fi
+    - echo "=== Gitleaks scan finished. Report saved to $GITLEAKS_REPORT_PATH ==="
+    - if [ -f "$GITLEAKS_REPORT_PATH" ]; then echo "Findings count:" $(grep -c '"RuleID"' "$GITLEAKS_REPORT_PATH" || echo 0); fi
+  artifacts:
+    name: "gitleaks-report-$CI_JOB_ID"
+    when: always
+    expire_in: 1 week
+    paths:
+      - "$GITLEAKS_REPORT_PATH"

@@ -1,0 +1,67 @@
+# templates/pipeline.yml
+# Composed end-to-end supply chain security pipeline for GitLab CI.
+# Integrates secret scanning, vulnerability scanning, CycloneDX SBOM generation,
+# Cosign cryptographic signing, and policy gate enforcement.
+#
+# Can be included in downstream project .gitlab-ci.yml via:
+#   include:
+#     - local: 'templates/pipeline.yml'
+#   OR
+#   include:
+#     - project: 'my-org/secure-gitlab-ci-supply-chain'
+#       ref: 'v1.0.0'
+#       file: 'templates/pipeline.yml'
+
+stages:
+  - scan
+  - build
+  - sbom
+  - sign
+  - gate
+  - verify
+
+include:
+  - local: 'templates/gitleaks.yml'
+  - local: 'templates/trivy.yml'
+  - local: 'templates/sbom.yml'
+  - local: 'templates/sonarqube.yml'
+  - local: 'templates/cosign.yml'
+  - local: 'templates/policy-gate.yml'
+
+variables:
+  APP_DIR: "."
+  APP_IMAGE: "registry:5000/my-app:latest"
+  REGISTRY_HOST: "registry:5000"
+  SKIP_DOCKER_BUILD: "false"
+
+# Image scan runs after image is built (in sbom stage alongside Syft)
+trivy:image:
+  stage: sbom
+  needs:
+    - job: build:image
+      optional: true
+
+# Syft SBOM generation for the built container image
+syft:sbom:
+  stage: sbom
+  needs:
+    - job: build:image
+      optional: true
+
+build:image:
+  stage: build
+  image: docker:cli
+  rules:
+    - if: '$SKIP_DOCKER_BUILD == "true"'
+      when: never
+    - when: on_success
+  script:
+    - echo "=== Building Application Container Image ==="
+    - if [ -z "$APP_IMAGE" ]; then echo "ERROR: APP_IMAGE is not set."; exit 1; fi
+    - DOCKERFILE_PATH="${APP_DIR}/Dockerfile"
+    - if [ ! -f "$DOCKERFILE_PATH" ]; then DOCKERFILE_PATH="Dockerfile"; fi
+    - echo "Building $APP_IMAGE using $DOCKERFILE_PATH from context $APP_DIR..."
+    - docker build -t "$APP_IMAGE" -f "$DOCKERFILE_PATH" "$APP_DIR"
+    - echo "Pushing $APP_IMAGE to container registry..."
+    - docker push "$APP_IMAGE"
+    - echo "=== Application image built and pushed: $APP_IMAGE ==="
