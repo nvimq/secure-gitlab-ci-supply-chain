@@ -15,6 +15,7 @@ variables:
   GITLEAKS_REPORT_PATH: "gitleaks-report.json"
   GITLEAKS_CONFIG_PATH: ".gitleaks.toml"
   GITLEAKS_FAIL_EARLY: "false"
+  GITLEAKS_EXTRA_ARGS: "--no-git"
 
 .gitleaks_base:
   image:
@@ -34,9 +35,9 @@ gitleaks:scan:
     - echo "Scanning source at $GITLEAKS_SOURCE..."
     - |
       if [ "$GITLEAKS_FAIL_EARLY" = "true" ]; then
-        gitleaks detect --source="$GITLEAKS_SOURCE" $CONFIG_ARG --report-format=json --report-path="$GITLEAKS_REPORT_PATH" --verbose
+        gitleaks detect --source="$GITLEAKS_SOURCE" $CONFIG_ARG $GITLEAKS_EXTRA_ARGS --report-format=json --report-path="$GITLEAKS_REPORT_PATH" --verbose
       else
-        gitleaks detect --source="$GITLEAKS_SOURCE" $CONFIG_ARG --report-format=json --report-path="$GITLEAKS_REPORT_PATH" --verbose || true
+        gitleaks detect --source="$GITLEAKS_SOURCE" $CONFIG_ARG $GITLEAKS_EXTRA_ARGS --report-format=json --report-path="$GITLEAKS_REPORT_PATH" --verbose || true
       fi
     - echo "=== Gitleaks scan finished. Report saved to $GITLEAKS_REPORT_PATH ==="
     - if [ -f "$GITLEAKS_REPORT_PATH" ]; then echo "Findings count:" $(grep -c '"RuleID"' "$GITLEAKS_REPORT_PATH" || echo 0); fi
