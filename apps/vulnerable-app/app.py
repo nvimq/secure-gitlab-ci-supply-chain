@@ -3,9 +3,6 @@ apps/vulnerable-app/app.py - Intentionally vulnerable reference microservice.
 Demonstrates supply chain gate blocking: pinned outdated libraries with known CVEs.
 """
 
-import os
-import sys
-
 try:
     import urllib3
     print(f"Loaded vulnerable urllib3 version: {urllib3.__version__}")

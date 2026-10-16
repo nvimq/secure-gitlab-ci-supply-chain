@@ -189,8 +189,7 @@ class TestPolicyGateCLI(unittest.TestCase):
 
     def run_cli(self, args: list) -> subprocess.CompletedProcess:
         cmd = [sys.executable, self.cli_path] + args
-        return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-
+        return subprocess.run(cmd, capture_output=True, text=True, check=False)
     def test_cli_clean_pass(self):
         res = self.run_cli(["--trivy-image", self.clean_trivy])
         self.assertEqual(res.returncode, 0)

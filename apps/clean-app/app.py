@@ -4,10 +4,10 @@ Demonstrates clean supply chain practices: up-to-date dependencies, non-root use
 and zero hardcoded secrets.
 """
 
-from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = int(os.environ.get("PORT", "8080"))
 

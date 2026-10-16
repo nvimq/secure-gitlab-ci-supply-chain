@@ -18,9 +18,9 @@ import os
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
-SEVERITY_WEIGHTS: Dict[str, int] = {
+SEVERITY_WEIGHTS: dict[str, int] = {
     "CRITICAL": 4,
     "HIGH": 3,
     "MEDIUM": 2,
@@ -39,8 +39,8 @@ class VulnerabilityFinding:
     title: str
     target: str
     exempted: bool = False
-    exemption_reason: Optional[str] = None
-    exemption_ticket: Optional[str] = None
+    exemption_reason: str | None = None
+    exemption_ticket: str | None = None
 
 
 @dataclass
@@ -51,16 +51,16 @@ class SecretFinding:
     line: int
     secret_masked: str
     exempted: bool = False
-    exemption_reason: Optional[str] = None
-    exemption_ticket: Optional[str] = None
+    exemption_reason: str | None = None
+    exemption_ticket: str | None = None
 
 
 @dataclass
 class PolicyException:
     id: str
     type: str  # "vulnerability" or "secret"
-    package: Optional[str] = None
-    file: Optional[str] = None
+    package: str | None = None
+    file: str | None = None
     expires_on: str = ""
     reason: str = ""
     ticket: str = ""
@@ -91,11 +91,11 @@ class EvaluationSummary:
     blocking_secrets_count: int = 0
     exempted_secrets_count: int = 0
     expired_exceptions_count: int = 0
-    blocking_vulnerabilities: List[Dict[str, Any]] = field(default_factory=list)
-    exempted_vulnerabilities: List[Dict[str, Any]] = field(default_factory=list)
-    blocking_secrets: List[Dict[str, Any]] = field(default_factory=list)
-    exempted_secrets: List[Dict[str, Any]] = field(default_factory=list)
-    expired_exceptions: List[Dict[str, Any]] = field(default_factory=list)
+    blocking_vulnerabilities: list[dict[str, Any]] = field(default_factory=list)
+    exempted_vulnerabilities: list[dict[str, Any]] = field(default_factory=list)
+    blocking_secrets: list[dict[str, Any]] = field(default_factory=list)
+    exempted_secrets: list[dict[str, Any]] = field(default_factory=list)
+    expired_exceptions: list[dict[str, Any]] = field(default_factory=list)
 
 
 def mask_secret(secret: str) -> str:
@@ -107,7 +107,7 @@ def mask_secret(secret: str) -> str:
     return secret[:3] + "..." + secret[-3:]
 
 
-def parse_exceptions(exceptions_path: Optional[str], current_date: datetime.date) -> Tuple[List[PolicyException], List[PolicyException]]:
+def parse_exceptions(exceptions_path: str | None, current_date: datetime.date) -> tuple[list[PolicyException], list[PolicyException]]:
     """Parse exceptions file into active and expired exceptions lists."""
     if not exceptions_path or not os.path.exists(exceptions_path):
         return [], []
@@ -115,13 +115,13 @@ def parse_exceptions(exceptions_path: Optional[str], current_date: datetime.date
     try:
         with open(exceptions_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except Exception as e:
+    except (json.JSONDecodeError, OSError) as e:
         sys.stderr.write(f"ERROR: Failed to parse exceptions file '{exceptions_path}': {e}\n")
         sys.exit(2)
 
     raw_exceptions = data.get("exceptions", [])
-    active: List[PolicyException] = []
-    expired: List[PolicyException] = []
+    active: list[PolicyException] = []
+    expired: list[PolicyException] = []
 
     for item in raw_exceptions:
         exc = PolicyException(
@@ -142,7 +142,7 @@ def parse_exceptions(exceptions_path: Optional[str], current_date: datetime.date
     return active, expired
 
 
-def parse_trivy_report(report_path: Optional[str]) -> List[VulnerabilityFinding]:
+def parse_trivy_report(report_path: str | None) -> list[VulnerabilityFinding]:
     """Parse Trivy JSON output and extract normalized vulnerability findings."""
     if not report_path or not os.path.exists(report_path):
         return []
@@ -150,11 +150,11 @@ def parse_trivy_report(report_path: Optional[str]) -> List[VulnerabilityFinding]
     try:
         with open(report_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except Exception as e:
+    except (json.JSONDecodeError, OSError) as e:
         sys.stderr.write(f"ERROR: Failed to parse Trivy report '{report_path}': {e}\n")
         sys.exit(2)
 
-    findings: List[VulnerabilityFinding] = []
+    findings: list[VulnerabilityFinding] = []
     results = data.get("Results") or []
     for res in results:
         target = res.get("Target", "unknown")
@@ -173,7 +173,7 @@ def parse_trivy_report(report_path: Optional[str]) -> List[VulnerabilityFinding]
     return findings
 
 
-def parse_gitleaks_report(report_path: Optional[str]) -> List[SecretFinding]:
+def parse_gitleaks_report(report_path: str | None) -> list[SecretFinding]:
     """Parse Gitleaks JSON report and extract normalized secret findings."""
     if not report_path or not os.path.exists(report_path):
         return []
@@ -181,11 +181,11 @@ def parse_gitleaks_report(report_path: Optional[str]) -> List[SecretFinding]:
     try:
         with open(report_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-    except Exception as e:
+    except (json.JSONDecodeError, OSError) as e:
         sys.stderr.write(f"ERROR: Failed to parse Gitleaks report '{report_path}': {e}\n")
         sys.exit(2)
 
-    findings: List[SecretFinding] = []
+    findings: list[SecretFinding] = []
     if not isinstance(data, list):
         return findings
 
@@ -203,10 +203,10 @@ def parse_gitleaks_report(report_path: Optional[str]) -> List[SecretFinding]:
 
 
 def evaluate_policy(
-    trivy_findings: List[VulnerabilityFinding],
-    gitleaks_findings: List[SecretFinding],
-    active_exceptions: List[PolicyException],
-    expired_exceptions: List[PolicyException],
+    trivy_findings: list[VulnerabilityFinding],
+    gitleaks_findings: list[SecretFinding],
+    active_exceptions: list[PolicyException],
+    expired_exceptions: list[PolicyException],
     fail_severity: str,
     fail_on_secrets: bool,
     current_date: datetime.date,
@@ -214,8 +214,8 @@ def evaluate_policy(
     """Evaluate all findings against threshold and active exemptions."""
     threshold_weight = SEVERITY_WEIGHTS.get(fail_severity.upper(), 4)
 
-    blocking_vulns: List[VulnerabilityFinding] = []
-    exempted_vulns: List[VulnerabilityFinding] = []
+    blocking_vulns: list[VulnerabilityFinding] = []
+    exempted_vulns: list[VulnerabilityFinding] = []
 
     for v in trivy_findings:
         vuln_weight = SEVERITY_WEIGHTS.get(v.severity.upper(), 0)
@@ -223,10 +223,13 @@ def evaluate_policy(
             # Check for active exception
             matched_exc = None
             for exc in active_exceptions:
-                if exc.type == "vulnerability" and exc.id.upper() == v.id.upper():
-                    if exc.package is None or exc.package.lower() == v.package.lower():
-                        matched_exc = exc
-                        break
+                if (
+                    exc.type == "vulnerability"
+                    and exc.id.upper() == v.id.upper()
+                    and (exc.package is None or exc.package.lower() == v.package.lower())
+                ):
+                    matched_exc = exc
+                    break
 
             if matched_exc:
                 v.exempted = True
@@ -236,16 +239,19 @@ def evaluate_policy(
             else:
                 blocking_vulns.append(v)
 
-    blocking_secrets: List[SecretFinding] = []
-    exempted_secrets: List[SecretFinding] = []
+    blocking_secrets: list[SecretFinding] = []
+    exempted_secrets: list[SecretFinding] = []
 
     for s in gitleaks_findings:
         matched_exc = None
         for exc in active_exceptions:
-            if exc.type == "secret" and exc.id.lower() == s.rule_id.lower():
-                if exc.file is None or exc.file.strip("/") in s.file.strip("/"):
-                    matched_exc = exc
-                    break
+            if (
+                exc.type == "secret"
+                and exc.id.lower() == s.rule_id.lower()
+                and (exc.file is None or exc.file.strip("/") in s.file.strip("/"))
+            ):
+                matched_exc = exc
+                break
 
         if matched_exc:
             s.exempted = True
@@ -259,7 +265,7 @@ def evaluate_policy(
     passed = len(blocking_vulns) == 0 and len(blocking_secrets) == 0
 
     return EvaluationSummary(
-        timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        timestamp=datetime.datetime.now(datetime.UTC).isoformat(),
         policy_threshold=fail_severity.upper(),
         fail_on_secrets=fail_on_secrets,
         current_date=current_date.isoformat(),
@@ -325,7 +331,7 @@ def print_report(summary: EvaluationSummary) -> None:
 
     print(sub_bar)
     if summary.passed:
-        print(f"VERDICT: PASSED (0 blocking vulnerabilities, 0 blocking secrets)")
+        print("VERDICT: PASSED (0 blocking vulnerabilities, 0 blocking secrets)")
     else:
         print(f"VERDICT: FAILED ({summary.blocking_vulns_count} blocking vulnerabilities, "
               f"{summary.blocking_secrets_count} blocking secrets)")
@@ -389,13 +395,13 @@ def main() -> None:
     active_exc, expired_exc = parse_exceptions(args.exceptions, curr_date)
 
     # Collect findings
-    vuln_findings: List[VulnerabilityFinding] = []
+    vuln_findings: list[VulnerabilityFinding] = []
     if args.trivy_fs:
         vuln_findings.extend(parse_trivy_report(args.trivy_fs))
     if args.trivy_image:
         vuln_findings.extend(parse_trivy_report(args.trivy_image))
 
-    secret_findings: List[SecretFinding] = []
+    secret_findings: list[SecretFinding] = []
     if args.gitleaks:
         secret_findings.extend(parse_gitleaks_report(args.gitleaks))
 
@@ -421,7 +427,7 @@ def main() -> None:
             with open(out_path, "w", encoding="utf-8") as f:
                 json.dump(asdict(summary), f, indent=2)
             print(f"[+] Policy evaluation summary written to: {args.output_summary}")
-        except Exception as e:
+        except OSError as e:
             sys.stderr.write(f"WARNING: Could not write output summary to '{args.output_summary}': {e}\n")
 
     sys.exit(0 if summary.passed else 1)
