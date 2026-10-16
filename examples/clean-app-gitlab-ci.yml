@@ -1,0 +1,14 @@
+# examples/clean-app-gitlab-ci.yml
+# Example showing how a downstream project imports the centralized supply chain security pipeline.
+
+include:
+  - project: 'secops/secure-gitlab-ci-supply-chain'
+    ref: 'v1.0.0'
+    file: 'templates/pipeline.yml'
+
+variables:
+  APP_DIR: "."
+  APP_IMAGE: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+  POLICY_FAIL_SEVERITY: "CRITICAL"
+  POLICY_FAIL_ON_SECRETS: "true"
+  POLICY_EXCEPTIONS_PATH: "policy-exceptions.json"

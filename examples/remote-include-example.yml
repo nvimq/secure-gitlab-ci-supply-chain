@@ -1,0 +1,18 @@
+# examples/remote-include-example.yml
+# Demonstrates advanced inclusion patterns: remote raw URLs and individual template selection.
+
+include:
+  # Pattern A: Remote HTTPS include (pinned to immutable tag/commit)
+  - remote: 'https://gitlab.example.com/secops/secure-gitlab-ci-supply-chain/-/raw/v1.0.0/templates/pipeline.yml'
+
+  # Pattern B: Selective component inclusion
+  # - remote: 'https://gitlab.example.com/secops/secure-gitlab-ci-supply-chain/-/raw/v1.0.0/templates/gitleaks.yml'
+  # - remote: 'https://gitlab.example.com/secops/secure-gitlab-ci-supply-chain/-/raw/v1.0.0/templates/trivy.yml'
+  # - remote: 'https://gitlab.example.com/secops/secure-gitlab-ci-supply-chain/-/raw/v1.0.0/templates/sbom.yml'
+  # - remote: 'https://gitlab.example.com/secops/secure-gitlab-ci-supply-chain/-/raw/v1.0.0/templates/cosign.yml'
+  # - remote: 'https://gitlab.example.com/secops/secure-gitlab-ci-supply-chain/-/raw/v1.0.0/templates/policy-gate.yml'
+
+variables:
+  APP_DIR: "src"
+  APP_IMAGE: "$CI_REGISTRY_IMAGE:$CI_COMMIT_TAG"
+  POLICY_FAIL_SEVERITY: "CRITICAL"

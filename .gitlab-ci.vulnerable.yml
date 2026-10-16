@@ -1,0 +1,15 @@
+# .gitlab-ci.vulnerable.yml
+# Consumer pipeline configuration demonstrating vulnerable-app supply chain policy gate rejection.
+
+include:
+  - local: 'templates/pipeline.yml'
+
+variables:
+  APP_DIR: "apps/vulnerable-app"
+  APP_IMAGE: "registry:5000/sgc-vulnerable-app:latest"
+  TRIVY_FS_TARGET: "apps/vulnerable-app"
+  GITLEAKS_SOURCE: "apps/vulnerable-app"
+  POLICY_FAIL_SEVERITY: "CRITICAL"
+  POLICY_FAIL_ON_SECRETS: "true"
+  # No exceptions provided: pipeline must block on critical findings
+  POLICY_EXCEPTIONS_PATH: "non-existent-exceptions.json"

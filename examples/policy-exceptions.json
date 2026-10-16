@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "version": "1.0",
+  "description": "Production policy exceptions ledger with time-bounded expiration and SecOps audit trail.",
+  "exceptions": [
+    {
+      "id": "CVE-2023-45803",
+      "type": "vulnerability",
+      "package": "urllib3",
+      "expires_on": "2026-12-31",
+      "reason": "Medium severity vulnerability mitigated by upstream reverse-proxy TLS termination. Upgrade planned for Q4.",
+      "ticket": "SEC-4120",
+      "approved_by": "secops-lead@company.example"
+    },
+    {
+      "id": "slack-webhook-url",
+      "type": "secret",
+      "file": "tests/fixtures/sample-test.env",
+      "expires_on": "2026-11-30",
+      "reason": "Synthetic unit test token strictly confined to integration testing fixtures.",
+      "ticket": "SEC-4121",
+      "approved_by": "appsec-architect@company.example"
+    }
+  ]
+}

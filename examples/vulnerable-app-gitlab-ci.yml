@@ -1,0 +1,14 @@
+# examples/vulnerable-app-gitlab-ci.yml
+# Example showing a pipeline configured with strict blocking and no active waivers.
+
+include:
+  - project: 'secops/secure-gitlab-ci-supply-chain'
+    ref: 'v1.0.0'
+    file: 'templates/pipeline.yml'
+
+variables:
+  APP_DIR: "apps/vulnerable-app"
+  APP_IMAGE: "$CI_REGISTRY_IMAGE/vulnerable-app:$CI_COMMIT_SHA"
+  POLICY_FAIL_SEVERITY: "CRITICAL"
+  POLICY_FAIL_ON_SECRETS: "true"
+  # Any unexempted critical CVE or secret immediately fails this pipeline at the policy:gate job

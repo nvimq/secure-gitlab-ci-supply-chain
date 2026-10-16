@@ -1,0 +1,15 @@
+# .gitlab-ci.yml
+# Root pipeline configuration for secure-gitlab-ci-supply-chain.
+# Defaults to validating the clean reference application across all stages.
+
+include:
+  - local: 'templates/pipeline.yml'
+
+variables:
+  APP_DIR: "apps/clean-app"
+  APP_IMAGE: "registry:5000/sgc-clean-app:latest"
+  TRIVY_FS_TARGET: "apps/clean-app"
+  GITLEAKS_SOURCE: "apps/clean-app"
+  POLICY_FAIL_SEVERITY: "CRITICAL"
+  POLICY_FAIL_ON_SECRETS: "true"
+  POLICY_EXCEPTIONS_PATH: "examples/policy-exceptions.json"
