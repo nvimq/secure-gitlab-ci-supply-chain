@@ -2,7 +2,7 @@
 
 > **Notice**: Reference implementation, not client code. Built on public examples and open standards.
 
-A production-grade, reusable GitLab CI/CD supply chain security pipeline implementing shift-left secret detection, multi-layer vulnerability scanning, independent CycloneDX Software Bill of Materials (SBOM) generation, Sigstore Cosign cryptographic container signing and verification, and a centralized, zero-dependency policy gate with time-bounded exception allowlisting.
+A reusable GitLab CI/CD supply chain security pipeline implementing shift-left secret detection, multi-layer vulnerability scanning, independent CycloneDX Software Bill of Materials (SBOM) generation, Sigstore Cosign cryptographic container signing and verification, and a centralized, zero-dependency policy gate with time-bounded exception allowlisting.
 
 ---
 
