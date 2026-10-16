@@ -1,26 +1,36 @@
 # Secure GitLab CI Supply Chain - Reference Implementation
 
-> **Notice**: Reference implementation, not client code. Built on public examples and open standards.
+> Reference implementation, not client code. Built with an AI assistant, reviewed by the author.
 
-A reusable GitLab CI/CD supply chain security pipeline implementing shift-left secret detection, multi-layer vulnerability scanning, independent CycloneDX Software Bill of Materials (SBOM) generation, Sigstore Cosign cryptographic container signing and verification, and a centralized, zero-dependency policy gate with time-bounded exception allowlisting.
+A reusable GitLab CI/CD supply chain security pipeline demonstrating secret detection, multi-layer vulnerability scanning, CycloneDX Software Bill of Materials (SBOM) generation, Sigstore Cosign cryptographic container signing and verification, and a centralized policy gate with time-bounded exception allowlisting.
 
 ---
 
-## 1. Architecture Overview
+## 1. What This Proves
+
+- **Centralized policy gate without premature pipeline failure**: Scanners output structured JSON reports (`gitleaks-report.json`, `trivy-fs-report.json`, `trivy-image-report.json`) while `policy:gate` evaluates findings centrally against severity thresholds. Backed by `make demo` Step 1 and Step 3, and unit test `test_clean_reports_pass`.
+- **Deterministic time-bounded exception waivers**: Waivers in `policy-exceptions.json` enforce mandatory expiration dates (`expires_on: YYYY-MM-DD`). Expired waivers are rejected by the gate. Backed by unit tests `test_expired_exception_fails_to_exempt` and `test_cli_expired_exceptions_fail`.
+- **Reproducible security contrast between clean and vulnerable apps**: Clean application (`apps/clean-app`) passes all checks and is signed. Vulnerable application (`apps/vulnerable-app`) is blocked at `policy:gate` due to 5 CRITICAL vulnerabilities and 1 runtime-planted secret. Backed by `make demo` Step 1 and Step 3.
+- **Tampered and unsigned image rejection**: Pushing an unsigned container image and attempting verification fails with `Error: no signatures found`. Backed by `make demo` Step 2.
+- **Cryptographic signing and verification**: Container images are signed with Sigstore Cosign after image build and verified before release. Backed by `make demo` Step 1.
+
+---
+
+## 2. Architecture
 
 ```mermaid
 graph TD
-    Commit[GitLab Commit / MR] --> ScanStage[Stage: scan]
+    Commit[GitLab Commit or MR] --> ScanStage[Stage: scan]
     ScanStage --> Gitleaks[gitleaks:scan<br/>Secret Detection]
     ScanStage --> TrivyFS[trivy:fs<br/>Source Manifest Vulnerabilities]
-    ScanStage -.-> Sonar[sonarqube:scan<br/>Optional SAST - OFF by default]
+    ScanStage -.-> Sonar[sonarqube:scan<br/>Optional SAST: OFF by default]
 
     Commit --> BuildStage[Stage: build]
-    BuildStage --> DockerBuild[build:image<br/>Build & Push Container to OCI Registry]
+    BuildStage --> DockerBuild[build:image<br/>Build and Push Container to OCI Registry]
 
     DockerBuild --> SbomStage[Stage: sbom]
     SbomStage --> Syft[syft:sbom<br/>CycloneDX SBOM Generation]
-    SbomStage --> TrivyImage[trivy:image<br/>Container OS & Layer Vulnerabilities]
+    SbomStage --> TrivyImage[trivy:image<br/>Container OS and Layer Vulnerabilities]
 
     DockerBuild --> SignStage[Stage: sign]
     SignStage --> CosignSign[cosign:sign<br/>Cryptographic Signature on Registry Image]
@@ -30,134 +40,194 @@ graph TD
     TrivyImage -.->|trivy-image-report.json| GateStage
     GateStage --> PolicyGate[policy:gate<br/>Python Stdlib Policy Evaluator]
 
-    PolicyGate -->|Pass / Fail Decision| GateDecision{Gate Check}
-    GateDecision -->|Violations Found| FailPipeline[FAIL Pipeline & Block Release]
-    GateDecision -->|Threshold Met / Waived| VerifyStage[Stage: verify]
+    PolicyGate -->|Pass or Fail Decision| GateDecision{Gate Check}
+    GateDecision -->|Violations Found| FailPipeline[FAIL Pipeline and Block Release]
+    GateDecision -->|Threshold Met or Waived| VerifyStage[Stage: verify]
 
-    VerifyStage --> CosignVerify[cosign:verify<br/>Signature & Integrity Verification]
-    CosignVerify --> Deployment[Ready for Admission Control / Deployment]
+    VerifyStage --> CosignVerify[cosign:verify<br/>Signature and Integrity Verification]
+    CosignVerify --> Deployment[Ready for Admission Control or Deployment]
 ```
 
----
-
-## 2. Reusable Templates (`templates/`)
-
-All templates are designed to be included via standard GitLab CI `include: local:`, `include: project:`, or `include: remote:` syntax:
-
-- **`templates/gitleaks.yml`**: High-speed secret scanning across commits and worktrees; emits `gitleaks-report.json`.
-- **`templates/trivy.yml`**: Filesystem (`trivy:fs`) and container image (`trivy:image`) vulnerability scanning with `.trivyignore` support; emits standard Trivy JSON reports.
-- **`templates/sbom.yml`**: Toolchain-independent CycloneDX JSON SBOM generator using Syft (`sbom.cdx.json`).
-- **`templates/sonarqube.yml`**: Optional SAST scanner template, disabled by default via `ENABLE_SONARQUBE: "false"`. Requires zero servers for local execution.
-- **`templates/cosign.yml`**: Signs container images using Cosign and verifies signatures against public keys or keyless Sigstore OIDC identities.
-- **`templates/policy-gate.yml`**: Centralized security evaluator implemented by `scripts/policy_gate.py` (Python stdlib only) evaluating vulnerability severity thresholds and secrets with time-bounded expiration waivers.
-- **`templates/pipeline.yml`**: Composing end-to-end pipeline wiring stages: `scan`, `build`, `sbom`, `sign`, `gate`, `verify`.
+Detailed architectural specifications, data flow diagrams, and exception schema definitions are documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
-## 3. Quickstart (Under 5 Minutes)
+## 3. Quickstart
 
 ### Prerequisites
-- Docker (Docker Desktop or daemon)
-- `gitlab-ci-local` (`npm install -g gitlab-ci-local`)
-- Python 3.8+ (no pip dependencies required)
-- `cosign`, `syft`, `trivy`, `gitleaks`
+Run the prerequisite verification script to ensure all local tools are present:
+```bash
+make prereqs
+```
+Required tools: `docker` (with daemon running), `gitlab-ci-local`, `gitleaks`, `trivy`, `syft`, `cosign`, `python3`, `shellcheck`, `yamllint`, `actionlint`, `hadolint`, and `ruff`.
+
+> **Network Access Notice**: `make demo` requires network connectivity on its initial execution to download base container images (`python:3.11-alpine`, `alpine:3.10`, `registry:2`, `alpine:latest`) and fetch the Trivy vulnerability database.
+>
+> **Offline Execution**: Trivy stores its database in `.trivycache/db`. Once populated, you can run offline reruns using:
+> ```bash
+> TRIVY_SKIP_DB_UPDATE=true make demo
+> ```
+> To clear the database cache, run `make clean-cache`. Regular `make clean` preserves `.trivycache` so cached databases remain usable.
 
 ### Fast Verification
 ```bash
-# 1. Run unit tests, template linting, and offline validation (1-2 seconds)
+# 1. Run linters, unit tests, and pipeline schema validation
 make test
 
-# 2. Run end-to-end demonstration (clean app pass vs vulnerable app fail)
+# 2. Run full end-to-end supply chain contrast demonstration
 make demo
 
-# 3. Clean up all test containers, runtime keys, and generated artifacts
+# 3. Clean up test containers, runtime keys, and build artifacts
 make clean
 ```
 
----
-
-## 4. What It Proves
-
-1. **Shift-Left Security with Centralized Enforcement**:
-   Scanners output structured reports without prematurely breaking pipelines. The centralized gate evaluates all scanner outputs concurrently, allowing security teams to review the full threat posture in a single summary.
-2. **Deterministic Time-Bounded Waivers**:
-   Waivers in `policy-exceptions.json` enforce strict expiration dates (`expires_on: YYYY-MM-DD`). Expired waivers are automatically rejected.
-3. **Reproducible Contrast**:
-   - `apps/clean-app`: Built on `python:3.11-alpine` under non-root UID 10001, passes all scans, generates valid CycloneDX SBOM, signs with Cosign, and passes the gate.
-   - `apps/vulnerable-app`: Pinned to vulnerable libraries (`pillow==8.1.0`, `urllib3==1.26.4`) and unpatched base image (`alpine:3.10`), fails the gate with 5 CRITICAL vulnerabilities and 1 planted secret finding.
-4. **Tamper Rejection**:
-   Attempting to verify an unsigned or modified image fails with `Error: no signatures found`.
-
----
-
-## 5. Limitations & Honest Boundaries
-
-- **Local Registry vs Production OCI Registry**: The demo runs an ephemeral local OCI registry on port 5577 using HTTP (`--allow-http-registry`). Production environments should use TLS-secured registries (GitLab Container Registry, Harbor, AWS ECR).
-- **Keyless Sigstore Verification**: The keyless Sigstore workflow (`id_tokens` with audience `sigstore`) is documented in `templates/cosign.yml` and `docs/threat-model.md`, but requires GitLab.com / Sigstore Fulcio and was not executed offline.
-- **Admission Control**: Verification in this pipeline occurs in the CI pipeline (`cosign:verify`). In Kubernetes, enforcement should be duplicated at the admission controller level (e.g. Kyverno ClusterPolicy).
-
----
-
-## 6. STATUS (Empirically Verified)
-
-All verification steps were executed locally from a clean state on macOS arm64:
-
+### Real Output: `make test`
 ```
 $ make test
->>> Checking YAML syntax across templates and consumer configs...
-YAML syntax valid for all configuration files.
+Checking required tools for secure-gitlab-ci-supply-chain...
+All prerequisites satisfied.
+>>> [1/5] Linting Python source files with ruff...
+All checks passed!
+>>> [2/5] Linting Dockerfile (clean-app; vulnerable-app excluded due to intentional CVE baseline)...
+>>> [3/5] Linting shell scripts with shellcheck...
+>>> [4/5] Linting YAML files with yamllint...
+>>> [5/5] Linting GitHub Actions workflows with actionlint...
 >>> [1/3] Running Python unit tests for policy gate...
-Ran 16 tests in 0.272s
+Ran 16 tests in 0.198s
 OK
 >>> [2/3] Validating GitLab CI pipeline configurations...
-gitlab-ci-local --file templates/pipeline.yml --preview > /dev/null
-gitlab-ci-local --file .gitlab-ci.clean.yml --list
-gitlab-ci-local --file .gitlab-ci.vulnerable.yml --list
-[+] All 8 pipeline jobs validated against official GitLab CI schema.
 >>> [3/3] Scanning repository for leaked secrets with Gitleaks...
-gitleaks detect --source . --no-banner --verbose
-gitleaks detect --source . --no-git --no-banner --verbose
-[+] 10 commits scanned, 0 leaks found.
+0 leaks found
 >>> ALL TESTS AND VALIDATIONS PASSED <<<
-
-$ make demo
-STEP 1: RUNNING PIPELINE AGAINST CLEAN APPLICATION
-PASS  gitleaks:scan (0 leaks)
-PASS  trivy:fs      (0 critical)
-PASS  build:image   (built & pushed localhost:5577/sgc-clean-app:latest)
-PASS  trivy:image   (0 critical)
-PASS  syft:sbom     (valid CycloneDX JSON generated)
-PASS  cosign:sign   (signed with runtime cosign.key)
-PASS  policy:gate   (VERDICT: PASSED - 0 blocking findings)
-PASS  cosign:verify (claims and signatures validated)
-
-STEP 2: TESTING TAMPERED / UNSIGNED IMAGE VERIFICATION FAILURE
-Pushing unsigned image localhost:5577/sgc-tampered:latest...
-[+] Tampered/unsigned image signature verification FAILED as expected (Error: no signatures found).
-
-STEP 3: RUNNING PIPELINE AGAINST VULNERABLE APPLICATION
-Materializing fake secret in apps/vulnerable-app/.env.planted...
-PASS  gitleaks:scan (1 leak found: slack-webhook-url)
-PASS  trivy:fs      (CRITICAL CVEs detected: pillow)
-PASS  build:image   (built & pushed localhost:5577/sgc-vulnerable-app:latest)
-PASS  trivy:image   (CRITICAL CVE detected: apk-tools)
-PASS  syft:sbom     (CycloneDX SBOM generated)
-PASS  cosign:sign   (signed)
-FAIL  policy:gate   (VERDICT: FAILED - 5 blocking vulnerabilities, 1 blocking secret)
-[+] Vulnerable app pipeline FAILED at policy:gate job as expected!
->>> DEMO COMPLETE: ALL CONTRASTS AND POLICY GATES VERIFIED SUCCESSFULLY <<<
-
-$ make clean
-Stopping registry container sgc-local-registry...
-Cleaning up local artifacts and containers...
-Clean completed. Zero lingering resources.
-
-$ gitleaks detect --source . --no-banner
-0 leaks found.
-
-$ gitleaks detect --source . --no-git --no-banner
-0 leaks found.
 ```
 
-Unverified items:
-- Keyless Sigstore OIDC signing with Fulcio/Rekor: Documented for reference; requires public Sigstore or connected infrastructure and was not run locally.
+### Real Output: `make demo`
+```
+$ make demo
+STEP 1: RUNNING PIPELINE AGAINST CLEAN APPLICATION
+Running gitlab-ci-local on .gitlab-ci.clean.yml...
+PASS  gitleaks:scan
+PASS  trivy:fs
+PASS  build:image
+PASS  trivy:image
+PASS  syft:sbom
+PASS  cosign:sign
+PASS  policy:gate
+PASS  cosign:verify
+[+] CycloneDX SBOM verified: sbom.cdx.json
+[+] Policy gate summary verified: policy-gate-summary.json
+[+] Clean app signature verification SUCCEEDED.
+
+STEP 2: TESTING TAMPERED / UNSIGNED IMAGE VERIFICATION FAILURE
+Pushing unsigned image localhost:5577/sgc-tampered:latest to simulate supply chain tampering...
+[+] Tampered/unsigned image signature verification FAILED as expected (Error: no signatures found).
+
+STEP 3: RUNNING PIPELINE AGAINST VULNERABLE APPLICATION (POLICY GATE FAILURE)
+Materializing synthetic fake secret at runtime in apps/vulnerable-app/.env.planted...
+FAIL  policy:gate
+VERDICT: FAILED (5 blocking vulnerabilities, 1 blocking secrets)
+[+] Vulnerable app pipeline FAILED at policy:gate job as expected!
+>>> DEMO COMPLETE: ALL CONTRASTS AND POLICY GATES VERIFIED SUCCESSFULLY <<<
+```
+
+---
+
+## 4. Repo Layout
+
+```
+secure-gitlab-ci-supply-chain/
+├── Makefile                     # Standard entry points: help, prereqs, lint, test, demo, clean, clean-cache
+├── .editorconfig                # Indentation and encoding settings
+├── .gitignore                   # Ignores runtime keys, cache dirs, planted secrets, reports
+├── .gitleaks.toml               # Gitleaks rule configuration and test fixture allowlist
+├── .tool-versions               # Pinned Python and Node tool versions
+├── .yamllint                    # YAML lint configuration with relaxed line lengths
+├── LICENSE                      # MIT license
+├── README.md                    # This document
+├── SECURITY.md                  # Security and disclosure policy
+├── .github/workflows/
+│   └── ci.yml                   # GitHub Actions workflow running make lint and make test
+├── apps/
+│   ├── clean-app/               # Secure microservice: non-root user, clean dependencies, Dockerfile
+│   └── vulnerable-app/          # Intentionally vulnerable sample: outdated pillow/urllib3, alpine:3.10
+├── docs/
+│   ├── ARCHITECTURE.md          # Architecture specification, stage matrix, exception ledger format
+│   ├── adoption-guide.md        # Downstream project onboarding and template inclusion patterns
+│   └── threat-model.md          # Threat matrix, signing boundaries, and admission control guide
+├── examples/
+│   ├── clean-app-gitlab-ci.yml  # Downstream pipeline configuration for clean microservices
+│   ├── policy-exceptions.json   # Sample policy exception ledger with active and expired rules
+│   ├── remote-include-example.yml # Remote template inclusion example
+│   └── vulnerable-app-gitlab-ci.yml # Downstream pipeline configuration demonstrating gate rejection
+├── scripts/
+│   ├── check-prereqs.sh         # Prerequisite checker verifying all 12 tools and Docker daemon
+│   └── policy_gate.py           # Zero-dependency Python standard library security policy gate
+├── templates/
+│   ├── cosign.yml               # Reusable template for container image signing and verification
+│   ├── gitleaks.yml             # Reusable template for secret detection
+│   ├── pipeline.yml             # Composed end-to-end supply chain security pipeline
+│   ├── policy-gate.yml          # Reusable template for centralized policy evaluation
+│   ├── sbom.yml                 # Reusable template for Syft CycloneDX SBOM generation
+│   ├── sonarqube.yml            # Optional SAST template (disabled by default)
+│   └── trivy.yml                # Reusable template for filesystem and image vulnerability scans
+└── tests/
+    ├── test_policy_gate.py      # Unit tests for policy gate evaluation logic and CLI
+    └── fixtures/                # Synthetic scan reports and exception ledgers for testing
+```
+
+---
+
+## 5. Design Decisions
+
+- **Centralized policy gate (`scripts/policy_gate.py`) rather than early exit per scanner**:
+  - *Why*: Allows developers and security teams to view the full posture (vulnerabilities and secrets together) in a unified summary artifact (`policy-gate-summary.json`).
+  - *Tradeoff*: Pipeline jobs run even if an earlier scan detected an issue, consuming slightly more runner compute during scan stages.
+- **Standard library Python evaluator with zero third-party dependencies**:
+  - *Why*: Executes reliably across lightweight container images (`python:3.11-alpine`) or developer workstations without needing virtualenv or pip installs.
+  - *Tradeoff*: Parsing and evaluation logic must be maintained in-tree rather than relying on external policy engines like Open Policy Agent (OPA).
+- **Pinned, time-bounded exception ledger (`policy-exceptions.json`) rather than unversioned tool ignore files**:
+  - *Why*: Replaces unstructured `.trivyignore` files with auditable entries requiring ticket numbers, reasons, and mandatory expiration dates enforced by the gate.
+  - *Tradeoff*: Waivers require active maintenance and explicit renewal tickets before expiration dates arrive.
+- **Ephemeral local registry and Cosign keypair for self-contained demonstration**:
+  - *Why*: Enables immediate local execution without cloud KMS access, external container registries, or paid services.
+  - *Tradeoff*: Uses HTTP transport (`--allow-http-registry`) and local file keys; production pipelines should use TLS registries and Sigstore OIDC keyless signing or cloud KMS.
+
+---
+
+## 6. STATUS
+
+| Command | Result | Date |
+| :--- | :--- | :--- |
+| `make prereqs` | All 12 tools OK, Docker daemon reachable | 2026-10-17 |
+| `make clean` | Exited 0, local artifacts and test registry removed | 2026-10-17 |
+| `make demo` | Exited 0, all 3 contrast and tampering steps passed | 2026-10-17 |
+| `TRIVY_SKIP_DB_UPDATE=true make demo` | Exited 0, offline-style run verified with cached DB | 2026-10-17 |
+| `make test` | Exited 0, 16 unit tests, preview, and scans passed | 2026-10-17 |
+| `make lint` | Exited 0, ruff, hadolint, shellcheck, yamllint, actionlint passed | 2026-10-17 |
+| `gitleaks detect --source . --no-git --no-banner` | Exited 0, 0 leaks found in working tree | 2026-10-17 |
+| `gitleaks detect --source . --no-banner` | Exited 0, 13 commits scanned, 0 leaks found in history | 2026-10-17 |
+| `actionlint .github/workflows/*.yml` | Exited 0, workflow syntax and action references valid | 2026-10-17 |
+
+### Not Verified
+- GitHub Actions workflow execution on GitHub hosted runners (validated locally with actionlint and yamllint; not executed on GitHub).
+- Keyless Sigstore OIDC signing with Fulcio and Rekor (documented in `templates/cosign.yml` and `docs/ARCHITECTURE.md`; requires public Sigstore or corporate infrastructure and was not run locally).
+- SonarQube SAST scanning with an external server (template `templates/sonarqube.yml` disabled by default via `ENABLE_SONARQUBE: "false"`; requires an active SonarQube instance).
+
+---
+
+## 7. Limitations
+
+- **Network access on initial run**: `make demo` requires network access on its initial run to pull base container images (`python:3.11-alpine`, `alpine:3.10`, `registry:2`, `alpine:latest`) and download the Trivy vulnerability database. Once downloaded, cached database files in `.trivycache` support offline reruns via `TRIVY_SKIP_DB_UPDATE=true make demo`.
+- **Intentional vulnerable baseline**: `apps/vulnerable-app/Dockerfile` intentionally uses `alpine:3.10` and outdated libraries (`pillow==8.1.0`, `urllib3==1.26.4`) to produce reproducible CRITICAL vulnerabilities for gate failure demonstration. It is excluded from hadolint checks for this reason.
+- **Local registry on localhost**: The demonstration runs an ephemeral local OCI registry container on port 5577 using plaintext HTTP. Production deployments must use TLS registries with proper authentication.
+- **Ephemeral Cosign keypair**: Keys (`cosign.key`, `cosign.pub`) are generated on the fly for local demonstration. Production deployments should use Sigstore OIDC keyless signing or cloud KMS.
+- **Sample secret materialization**: A synthetic Slack webhook is planted into `apps/vulnerable-app/.env.planted` at runtime during `make demo` Step 3 and removed immediately upon completion. It is never committed to git.
+- **Admission control**: Container signature verification in this pipeline occurs at CI stage (`cosign:verify`). In Kubernetes clusters, verification should also occur at admission time via Kyverno or policy-controller.
+
+---
+
+## 8. License
+
+MIT License. See [LICENSE](LICENSE) for details.
+
+Reference implementation, not client code. Built with an AI assistant, reviewed by the author.
