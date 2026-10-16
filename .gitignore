@@ -20,11 +20,12 @@ kubeconfig*
 reports/
 artifacts/
 *.cdx.json
-trivy-*.json
-gitleaks-report.json
-policy-gate-summary.json
+/trivy-*.json
+/gitleaks-report.json
+/policy-gate-summary.json
 .trivycache/
 .gitlab-ci-local/
+!tests/fixtures/**
 
 # Python & testing caches
 __pycache__/

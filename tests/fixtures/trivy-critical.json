@@ -1,0 +1,33 @@
+{
+  "SchemaVersion": 2,
+  "CreatedAt": "2026-10-17T00:00:00Z",
+  "ArtifactName": "vulnerable-app:latest",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "apps/vulnerable-app/requirements.txt",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2021-25289",
+          "PkgName": "pillow",
+          "InstalledVersion": "8.1.0",
+          "FixedVersion": "8.2.0",
+          "Severity": "CRITICAL",
+          "Title": "Pillow: Memory corruption via Jpeg2KDecode.c",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2021-25289"
+        },
+        {
+          "VulnerabilityID": "CVE-2021-33503",
+          "PkgName": "urllib3",
+          "InstalledVersion": "1.26.4",
+          "FixedVersion": "1.26.5",
+          "Severity": "HIGH",
+          "Title": "urllib3: catastrophic backtracking in authority regular expression",
+          "PrimaryURL": "https://avd.aquasec.com/nvd/cve-2021-33503"
+        }
+      ]
+    }
+  ]
+}

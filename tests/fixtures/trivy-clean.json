@@ -1,0 +1,14 @@
+{
+  "SchemaVersion": 2,
+  "CreatedAt": "2026-10-17T00:00:00Z",
+  "ArtifactName": "clean-app:latest",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "clean-app (alpine 3.20)",
+      "Class": "os-pkgs",
+      "Type": "alpine",
+      "Vulnerabilities": []
+    }
+  ]
+}
