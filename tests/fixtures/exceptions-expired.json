@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "exceptions": [
+    {
+      "id": "CVE-2021-25289",
+      "type": "vulnerability",
+      "package": "pillow",
+      "expires_on": "2020-01-01",
+      "reason": "Temporary waiver that has elapsed",
+      "ticket": "SEC-100",
+      "approved_by": "secops-lead"
+    },
+    {
+      "id": "slack-webhook-url",
+      "type": "secret",
+      "file": "apps/vulnerable-app/.env.planted",
+      "expires_on": "2020-01-01",
+      "reason": "Temporary waiver that has elapsed",
+      "ticket": "SEC-101",
+      "approved_by": "secops-lead"
+    }
+  ]
+}

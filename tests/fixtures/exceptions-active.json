@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "exceptions": [
+    {
+      "id": "CVE-2021-25289",
+      "type": "vulnerability",
+      "package": "pillow",
+      "expires_on": "2099-12-31",
+      "reason": "Active vendor mitigation applied in reverse proxy",
+      "ticket": "SEC-501",
+      "approved_by": "secops-lead"
+    },
+    {
+      "id": "slack-webhook-url",
+      "type": "secret",
+      "file": "apps/vulnerable-app/.env.planted",
+      "expires_on": "2099-12-31",
+      "reason": "Whitelisted fixture for integration tests",
+      "ticket": "SEC-502",
+      "approved_by": "secops-lead"
+    }
+  ]
+}
