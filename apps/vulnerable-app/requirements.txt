@@ -1,0 +1,6 @@
+# apps/vulnerable-app/requirements.txt
+# Intentionally pinned outdated dependencies for vulnerability gate testing.
+# - urllib3==1.26.4: CVE-2021-33503 (ReDoS), CVE-2023-43804 (Cookie leak)
+# - pillow==8.1.0: CVE-2021-25289 (CRITICAL Memory corruption), CVE-2023-50447
+urllib3==1.26.4
+pillow==8.1.0

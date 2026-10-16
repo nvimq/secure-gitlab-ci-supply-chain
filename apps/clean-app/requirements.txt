@@ -1,0 +1,3 @@
+# apps/clean-app/requirements.txt
+# This clean microservice leverages the Python standard library with zero third-party dependencies,
+# eliminating external dependency CVE exposure.
