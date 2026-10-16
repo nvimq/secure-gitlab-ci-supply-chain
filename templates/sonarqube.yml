@@ -14,7 +14,7 @@
 # To enable in your downstream pipeline:
 #   variables:
 #     ENABLE_SONARQUBE: "true"
-#     SONAR_HOST_URL: "https://sonarqube.internal.company.com" # From GitLab CI Variables
+#     SONAR_HOST_URL: "https://sonarqube.example.com"          # From GitLab CI Variables
 #     SONAR_TOKEN: "$CI_SONAR_TOKEN"                           # From masked GitLab CI Variables
 
 variables:
