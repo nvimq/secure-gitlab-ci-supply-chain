@@ -145,8 +145,9 @@ secure-gitlab-ci-supply-chain/
 ├── LICENSE                      # MIT license
 ├── README.md                    # This document
 ├── SECURITY.md                  # Security and disclosure policy
-├── .github/workflows/
-│   └── ci.yml                   # GitHub Actions workflow running make lint and make test
+├── .github/
+│   ├── actions/setup-tools/     # Composite action that installs scanners, signing tools and linters for CI
+│   └── workflows/ci.yml         # CI: lint and test on push and pull request; full demo only on manual dispatch
 ├── apps/
 │   ├── clean-app/               # Secure microservice: non-root user, clean dependencies, Dockerfile
 │   └── vulnerable-app/          # Intentionally vulnerable sample: outdated pillow/urllib3, alpine:3.10

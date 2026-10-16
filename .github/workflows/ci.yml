@@ -5,13 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  test:
-    name: Lint and Test Suite
+  lint-and-test:
+    name: Lint and test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -19,52 +20,35 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - name: Set up tools
+        uses: ./.github/actions/setup-tools
+
+      - name: Lint
+        run: make lint
+
+      - name: Test
+        run: make test
+
+  # Full demo: pulls images, downloads the Trivy vulnerability DB, signs and verifies
+  # with a throwaway Cosign key. Runs only when started manually.
+  demo:
+    name: Supply chain demo (manual)
+    if: github.event_name == 'workflow_dispatch'
+    needs: lint-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          python-version: "3.11"
+          fetch-depth: 0
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+      - name: Set up tools
+        uses: ./.github/actions/setup-tools
 
-      - name: Install Python tools
-        run: |
-          python3 -m pip install --upgrade pip
-          pip install ruff yamllint pyyaml
+      - name: Run demo
+        run: make demo
 
-      - name: Install gitlab-ci-local
-        run: |
-          npm install -g gitlab-ci-local
-
-      - name: Install Cosign
-        uses: sigstore/cosign-installer@v3.5.0
-
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@v0.2.2
-        with:
-          version: v0.74.0
-
-      - name: Install Syft, Hadolint, Actionlint, and Gitleaks
-        run: |
-          # Syft
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
-          # Hadolint
-          HADOLINT_VER="v2.12.0"
-          curl -sSL "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VER}/hadolint-Linux-x86_64" -o /usr/local/bin/hadolint
-          chmod +x /usr/local/bin/hadolint
-          # Actionlint
-          ACTIONLINT_VER="1.7.1"
-          curl -sSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VER}/actionlint_${ACTIONLINT_VER}_linux_amd64.tar.gz" | tar -xz -C /usr/local/bin actionlint
-          # Gitleaks
-          GITLEAKS_VER="8.18.4"
-          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" | tar -xz -C /usr/local/bin gitleaks
-
-      - name: Run Makefile Lint
-        run: |
-          make lint
-
-      - name: Run Makefile Test
-        run: |
-          make test
+      - name: Clean up
+        if: always()
+        run: make clean
