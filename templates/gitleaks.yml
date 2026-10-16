@@ -13,7 +13,7 @@ variables:
   GITLEAKS_IMAGE: "zricethezav/gitleaks:latest"
   GITLEAKS_SOURCE: "."
   GITLEAKS_REPORT_PATH: "gitleaks-report.json"
-  GITLEAKS_CONFIG_PATH: ".gitleaks.toml"
+  GITLEAKS_CONFIG_PATH: ""
   GITLEAKS_FAIL_EARLY: "false"
   GITLEAKS_EXTRA_ARGS: "--no-git"
 
@@ -31,7 +31,7 @@ gitleaks:scan:
   script:
     - echo "=== Starting Gitleaks Secret Detection ==="
     - CONFIG_ARG=""
-    - if [ -f "$GITLEAKS_CONFIG_PATH" ]; then CONFIG_ARG="--config=$GITLEAKS_CONFIG_PATH"; echo "Using custom Gitleaks config at $GITLEAKS_CONFIG_PATH"; fi
+    - 'if [ -n "$GITLEAKS_CONFIG_PATH" ] && [ -f "$GITLEAKS_CONFIG_PATH" ]; then CONFIG_ARG="--config=$GITLEAKS_CONFIG_PATH"; echo "Using custom Gitleaks config at $GITLEAKS_CONFIG_PATH"; fi'
     - echo "Scanning source at $GITLEAKS_SOURCE..."
     - |
       if [ "$GITLEAKS_FAIL_EARLY" = "true" ]; then
