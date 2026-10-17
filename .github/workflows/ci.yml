@@ -45,6 +45,8 @@ jobs:
 
       - name: Set up tools
         uses: ./.github/actions/setup-tools
+        with:
+          profile: demo
 
       - name: Run demo
         run: make demo
