@@ -11,17 +11,20 @@ CLEAN_IMAGE := $(REGISTRY_HOST)/sgc-clean-app:latest
 VULN_IMAGE := $(REGISTRY_HOST)/sgc-vulnerable-app:latest
 TAMPERED_IMAGE := $(REGISTRY_HOST)/sgc-tampered:latest
 
-.PHONY: all help prereqs test demo lint clean clean-cache registry-start registry-stop keygen-runtime
+.PHONY: all help prereqs prereqs-lint prereqs-test prereqs-demo test demo lint clean clean-cache registry-start registry-stop keygen-runtime
 
 all: help
 
 help: ## Show this help message
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "%s - %s\n", $$1, $$2}'
 
-prereqs: ## Verify required tools and runtime dependencies
-	@scripts/check-prereqs.sh
+prereqs: ## Check every tool used by lint, test and demo
+	@scripts/check-prereqs.sh all
 
-lint: ## Run linters on Python, Dockerfiles, YAML, workflows, and shell scripts
+prereqs-lint prereqs-test prereqs-demo: prereqs-%:
+	@scripts/check-prereqs.sh $*
+
+lint: prereqs-lint ## Run linters on Python, Dockerfiles, YAML, workflows, and shell scripts
 	@echo ">>> [1/5] Linting Python source files with ruff..."
 	ruff check .
 	@echo ">>> [2/5] Linting Dockerfile (clean-app; vulnerable-app excluded due to intentional CVE baseline)..."
@@ -33,7 +36,7 @@ lint: ## Run linters on Python, Dockerfiles, YAML, workflows, and shell scripts
 	@echo ">>> [5/5] Linting GitHub Actions workflows with actionlint..."
 	actionlint .github/workflows/*.yml
 
-test: prereqs lint ## Run unit tests, template validation, and gitleaks scans
+test: prereqs-test lint ## Run unit tests, template validation, and gitleaks scans
 	@echo ">>> [1/3] Running Python unit tests for policy gate..."
 	python3 -m unittest discover -s tests -v
 	@echo ">>> [2/3] Validating GitLab CI pipeline configurations..."
@@ -68,7 +71,7 @@ keygen-runtime: ## Generate ephemeral Cosign keypair for local signing (gitignor
 		chmod 600 cosign.key; \
 	fi
 
-demo: prereqs clean registry-start keygen-runtime ## Run full supply chain demonstration (clean app pass vs vulnerable app fail)
+demo: prereqs-demo clean registry-start keygen-runtime ## Run full supply chain demonstration (clean app pass vs vulnerable app fail)
 	@if [ -d "$$HOME/Library/Caches/trivy/db" ] && [ ! -d ".trivycache/db" ]; then \
 		mkdir -p .trivycache; \
 		cp -R "$$HOME/Library/Caches/trivy/db" .trivycache/db; \

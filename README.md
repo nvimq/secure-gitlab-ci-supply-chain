@@ -59,7 +59,11 @@ Run the prerequisite verification script to ensure all local tools are present:
 ```bash
 make prereqs
 ```
-Required tools: `docker` (with daemon running), `gitlab-ci-local`, `gitleaks`, `trivy`, `syft`, `cosign`, `python3`, `shellcheck`, `yamllint`, `actionlint`, `hadolint`, and `ruff`.
+Each target checks only what it uses (`scripts/check-prereqs.sh lint|test|demo`); `make prereqs` checks all of them:
+
+- `make lint`: `ruff`, `hadolint`, `shellcheck`, `yamllint`, `actionlint`
+- `make test` (runs lint first): the lint tools plus `python3`, `gitlab-ci-local`, `gitleaks`
+- `make demo`: `docker` (daemon running), `gitlab-ci-local`, `gitleaks`, `trivy`, `syft`, `cosign`, `python3`
 
 > **Network Access Notice**: `make demo` requires network connectivity on its initial execution to download base container images (`python:3.11-alpine`, `alpine:3.10`, `registry:2`, `alpine:latest`) and fetch the Trivy vulnerability database.
 >
@@ -84,8 +88,17 @@ make clean
 ### Real Output: `make test`
 ```
 $ make test
-Checking required tools for secure-gitlab-ci-supply-chain...
-All prerequisites satisfied.
+Checking prerequisites for secure-gitlab-ci-supply-chain (profile: test)...
+  ruff            [OK] (ruff 0.17.1)
+  hadolint        [OK] (2.15.1)
+  shellcheck      [OK] (0.11.0)
+  yamllint        [OK] (1.38.0)
+  actionlint      [OK] (1.7.12)
+  python3         [OK] (3.15.0)
+  gitlab-ci-local [OK] (4.73.0)
+  gitleaks        [OK] (8.30.1)
+All prerequisites satisfied for profile 'test'.
+(the lint profile is checked again, then:)
 >>> [1/5] Linting Python source files with ruff...
 All checks passed!
 >>> [2/5] Linting Dockerfile (clean-app; vulnerable-app excluded due to intentional CVE baseline)...
@@ -199,7 +212,7 @@ secure-gitlab-ci-supply-chain/
 
 | Command | Result | Date |
 | :--- | :--- | :--- |
-| `make prereqs` | All 12 tools OK, Docker daemon reachable | 2026-10-17 |
+| `make prereqs` (profile all) | All 12 tools OK, Docker daemon reachable | 2026-10-17 |
 | `make clean` | Exited 0, local artifacts and test registry removed | 2026-10-17 |
 | `make demo` | Exited 0, all 3 contrast and tampering steps passed | 2026-10-17 |
 | `TRIVY_SKIP_DB_UPDATE=true make demo` | Exited 0, offline-style run verified with cached DB | 2026-10-17 |
