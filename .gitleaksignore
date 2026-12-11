@@ -1,0 +1,9 @@
+# False positives: the all-zero placeholder Slack webhook
+# (https://hooks.slack.com/services/T00000000/B00000000/XXXX...) is a synthetic
+# secret that `make demo` plants on purpose to prove the gitleaks policy gate fails.
+# It is not a real webhook.
+749b78852772faa5df0e85913c5996631739067c:Makefile:slack-webhook-url:101
+Makefile:slack-webhook-url:115
+# Synthetic gitleaks report used as a unit-test fixture for the policy gate.
+16380936fa7695e28c4b1e9d8632b0a3f480841d:tests/fixtures/gitleaks-leak.json:slack-webhook-url:9
+16380936fa7695e28c4b1e9d8632b0a3f480841d:tests/fixtures/gitleaks-leak.json:slack-webhook-url:10

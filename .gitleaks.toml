@@ -5,6 +5,9 @@
 
 title = "secure-gitlab-ci-supply-chain gitleaks config"
 
+[extend]
+useDefault = true
+
 [allowlist]
 description = "Allowlist test fixture directories and local cache directories"
 paths = [
